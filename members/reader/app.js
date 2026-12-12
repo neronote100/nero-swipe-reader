@@ -551,28 +551,38 @@
   $("refreshFeed").onclick = () => fetchArticles("watch");
   $("deepFetch").onclick = () => fetchArticles("deep");
   $("hashtagFetch").onclick = () => fetchArticles("hashtag");
+  $("originFetch").onclick = async () => {
+    if (feeding || !requireOwner()) return;
+    $("hashtagInput").value = "はじめてのnote";
+    $("hashtagLimit").value = "50";
+    $("hashtagIncludeLiked").checked = true;
+    await fetchArticles("hashtag");
+  };
   // Explicit export of already displayed public hashtag results. No new network request.
   const originExport = $("originExport");
   originExport.onclick = () => {
     if (feeding || feedResult?.mode !== "hashtag" ||
-        !["はじめてのnote", "自己紹介"].includes(feedResult.hashtag) ||
+        feedResult.hashtag !== "はじめてのnote" || feedResult.includeLiked !== true ||
+        feedResult.partial || feedResult.cancelled ||
         !baseRows.length) {
       notice("対象タグの記事を取得してから保存してください。");
       return;
     }
-    const items = baseRows.slice(0, 200).filter(row => M.articleUrl(row.url))
+    const unique = new Map(baseRows.filter(row => M.articleUrl(row.url) && Number.isFinite(Date.parse(row.publishAt))).map(row => [row.url, row]));
+    const items = [...unique.values()].sort((a,b) => Date.parse(b.publishAt)-Date.parse(a.publishAt) || a.url.localeCompare(b.url)).slice(0, 50)
       .map(row => ({
         url: row.url,
         urlname: row.urlname,
         name: row.name,
         nickname: row.nickname,
         publishAt: row.publishAt,
+        thumbnail: row.eyecatch || "",
       }));
-    const payload = { format: "royal-origin-hashtag-v1", hashtag: feedResult.hashtag, items };
+    const payload = { format: "royal-origin-hashtag-v1", hashtag: feedResult.hashtag, capturedAt: new Date().toISOString(), order: "new", items };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob), a = document.createElement("a");
     a.href = url;
-    a.download = "royal-origin-hashtag-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.download = "royal-origin-hashtag-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
     document.body.append(a);
     a.click();
     a.remove();

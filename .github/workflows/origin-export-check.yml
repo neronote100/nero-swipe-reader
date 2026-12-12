@@ -24,12 +24,13 @@ jobs:
           import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
           const code=fs.readFileSync('members/reader/app.js','utf8').match(/\/\/ Explicit export[\s\S]*?\/\/ End public export\./)[0];
           let button={},blob,clicks=0;
-          const ctx=vm.createContext({document:{createElement(tag){if(tag==='button')return button={};return {click(){clicks++},remove(){}}},body:{append(){}}},$:()=>button,M:{articleUrl:s=>s.startsWith('https://note.com/')},URL:{createObjectURL(b){blob=b;return 'blob:test'},revokeObjectURL(){}},Blob,Date,setTimeout:()=>{},notice:()=>{},feeding:false,feedResult:{mode:'hashtag',hashtag:'はじめてのnote'},baseRows:[{url:'https://note.com/test/n/nabcdef',urlname:'test',name:'初投稿',nickname:'Test',publishAt:'2026-12-05T12:00:00+09:00',liked:true,description:'must not export',cookie:'must not export'}]});
+          const ctx=vm.createContext({document:{createElement(tag){if(tag==='button')return button={};return {click(){clicks++},remove(){}}},body:{append(){}}},$:()=>button,M:{articleUrl:s=>s.startsWith('https://note.com/')},URL:{createObjectURL(b){blob=b;return 'blob:test'},revokeObjectURL(){}},Blob,Date,setTimeout:()=>{},notice:()=>{},feeding:false,feedResult:{mode:'hashtag',hashtag:'はじめてのnote',includeLiked:true},baseRows:[{url:'https://note.com/test/n/nabcdef',urlname:'test',name:'初投稿',nickname:'Test',publishAt:'2026-12-05T12:00:00+09:00',liked:true,description:'must not export',cookie:'must not export'}]});
           vm.runInContext(code,ctx);button.onclick();const result=JSON.parse(await blob.text());
           assert.equal(result.format,'royal-origin-hashtag-v1');assert.equal(result.hashtag,'はじめてのnote');
-          assert.deepEqual(Object.keys(result.items[0]).sort(),['name','nickname','publishAt','url','urlname']);
-          assert.equal(clicks,1);
-          ctx.feeding=true;button.onclick();assert.equal(clicks,1);
-          ctx.feeding=false;ctx.feedResult={mode:'hashtag',hashtag:'other'};button.onclick();assert.equal(clicks,1);
+          assert.deepEqual(Object.keys(result.items[0]).sort(),['name','nickname','publishAt','thumbnail','url','urlname']);
+          assert.equal(clicks,1);assert.equal(result.order,'new');
+          ctx.baseRows=Array.from({length:60},(_,i)=>({url:'https://note.com/test/n/n'+i.toString(16),urlname:'test',name:'初投稿',nickname:'Test',publishAt:new Date(Date.UTC(2026,11,12,0,i)).toISOString(),eyecatch:'https://assets.st-note.com/test.png'}));ctx.baseRows.push(ctx.baseRows[59]);button.onclick();const many=JSON.parse(await blob.text());assert.equal(many.items.length,50);assert.equal(many.items[0].url,'https://note.com/test/n/n3b');assert.equal(many.items[49].url,'https://note.com/test/n/na');assert.equal(clicks,2);
+          ctx.feeding=true;button.onclick();assert.equal(clicks,2);
+          ctx.feeding=false;ctx.feedResult={mode:'hashtag',hashtag:'other'};button.onclick();assert.equal(clicks,2);
           console.log('EXPORT PASS: schema, public fields only, allowed tags, no export while fetching');
           JS
