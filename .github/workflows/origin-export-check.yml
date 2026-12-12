@@ -34,3 +34,14 @@ jobs:
           ctx.feeding=false;ctx.feedResult={mode:'hashtag',hashtag:'other'};button.onclick();assert.equal(clicks,2);
           console.log('EXPORT PASS: schema, public fields only, allowed tags, no export while fetching');
           JS
+      - name: Build optional reader extension
+        run: |
+          npm run build:chrome
+          npm run build:members
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royal-origin-reader-preview
+          path: |
+            dist/chrome-members
+            dist/firefox-members
+          retention-days: 7
