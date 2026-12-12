@@ -1,0 +1,35 @@
+name: Royal Origin public export check
+on:
+  push:
+    branches: ['feature/royal-origin-public-export']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check existing hashtag pagination
+        run: |
+          node --check members/reader/app.js
+          node tests/member-hashtag-check.mjs
+          node tests/hashtag-sort-ui-check.mjs
+      - name: Test exported data contract
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';import vm from 'node:vm';import assert from 'node:assert/strict';
+          const code=fs.readFileSync('members/reader/app.js','utf8').match(/\/\/ Explicit export[\s\S]*?\$\("hashtagFetch"\)\.insertAdjacentElement\("afterend", originExport\);/)[0];
+          let button,blob,clicks=0;
+          const ctx=vm.createContext({document:{createElement(tag){if(tag==='button')return button={};return {click(){clicks++},remove(){}}},body:{append(){}}},$:()=>({insertAdjacentElement(){}}),M:{articleUrl:s=>s.startsWith('https://note.com/')},URL:{createObjectURL(b){blob=b;return 'blob:test'},revokeObjectURL(){}},Blob,Date,setTimeout:()=>{},notice:()=>{},feeding:false,feedResult:{mode:'hashtag',hashtag:'はじめてのnote'},baseRows:[{url:'https://note.com/test/n/nabcdef',urlname:'test',name:'初投稿',nickname:'Test',publishAt:'2026-12-05T12:00:00+09:00',liked:true,description:'must not export',cookie:'must not export'}]});
+          vm.runInContext(code,ctx);button.onclick();const result=JSON.parse(await blob.text());
+          assert.equal(result.format,'royal-origin-hashtag-v1');assert.equal(result.hashtag,'はじめてのnote');
+          assert.deepEqual(Object.keys(result.items[0]).sort(),['name','nickname','publishAt','url','urlname']);
+          assert.equal(clicks,1);
+          ctx.feeding=true;button.onclick();assert.equal(clicks,1);
+          ctx.feeding=false;ctx.feedResult={mode:'hashtag',hashtag:'other'};button.onclick();assert.equal(clicks,1);
+          console.log('EXPORT PASS: schema, public fields only, allowed tags, no export while fetching');
+          JS
