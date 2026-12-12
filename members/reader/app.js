@@ -552,9 +552,7 @@
   $("deepFetch").onclick = () => fetchArticles("deep");
   $("hashtagFetch").onclick = () => fetchArticles("hashtag");
   // Explicit export of already displayed public hashtag results. No new network request.
-  const originExport = document.createElement("button");
-  originExport.type = "button";
-  originExport.textContent = "ROYAL ORIGIN用に記事一覧を保存";
+  const originExport = $("originExport");
   originExport.onclick = () => {
     if (feeding || feedResult?.mode !== "hashtag" ||
         !["はじめてのnote", "自己紹介"].includes(feedResult.hashtag) ||
@@ -581,7 +579,7 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     notice(items.length + "件の公開記事情報を保存しました。");
   };
-  $("hashtagFetch").insertAdjacentElement("afterend", originExport);
+  // End public export.
   $("cancelFeed").onclick = () => {
     if (!feeding) return;
     feedCancelled = true;
